@@ -186,6 +186,7 @@ sub icecast_update {
 
 		if(index($ils, "publicstats") != -1) {
 			my @sources;
+			my @mounts = map { trim($_) } split(',', $icecast->{desc}->{$ils} || "");
 
 			# new XML stats v2.5.0+
 			$data = XMLin($response->content);
@@ -203,13 +204,14 @@ sub icecast_update {
 					push(@sources, $k);
 				}
 			}
-			foreach my $s (@sources) {
-				push(@ls, $s->{'listeners'});
-				push(@br, $s->{'ice-bitrate'});
+			if(scalar(@mounts)) {
+				my %by_mount = map { ($_->{'mount'} || '') => $_ } @sources;
+				@sources = map { $by_mount{$_} || {} } @mounts;
 			}
 			for($n = 0; $n < 9; $n++) {
-				$ls[$n] = 0 unless defined($sources[$n]->{'listeners'});
-				$br[$n] = 0 unless defined($sources[$n]->{'ice-bitrate'});
+				my $source = $sources[$n] || {};
+				$ls[$n] = $source->{'listeners'} || 0;
+				$br[$n] = $source->{'ice-bitrate'} || $source->{'bitrate'} || 0;
 				$rrdata .= ":" . $ls[$n];
 				$rrdata .= ":" . $br[$n];
 				$rrdata .= ":" . "0";
